@@ -1,0 +1,242 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Super Simple Birthday Scratch!</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html, body {
+      height: 100%;
+      width: 100%;
+      overflow: hidden;
+    }
+
+    body {
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      background: linear-gradient(180deg, #ffeac9 0%, #fff7eb 100%);
+      font-family: "Poppins", "Comic Sans MS", cursive, sans-serif;
+    }
+
+    .card-container {
+      position: relative;
+      width: 90%;
+      max-width: 400px;
+      aspect-ratio: 3 / 5;
+      transform-style: preserve-3d;
+      transition: transform 1s ease-in-out;
+    }
+
+    .flipped {
+      transform: rotateY(180deg);
+    }
+
+    .card-inner {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      transform-style: preserve-3d;
+    }
+
+    .scratch-card,
+    .card-back {
+      position: absolute;
+      width: 100%;
+      height: 100%;
+      backface-visibility: hidden;
+      border-radius: 25px;
+      padding: 25px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: flex-start;
+      box-shadow: 0 8px 25px rgba(0, 0, 0, 0.15);
+      text-align: center;
+      border: 5px solid #fff;
+    }
+
+    /* FRONT SIDE */
+    .scratch-card {
+      background: linear-gradient(180deg, #ffe5f1 0%, #fff1b8 50%, #bde0fe 100%);
+    }
+
+    h2 {
+      font-size: 30px;
+      font-weight: 800;
+      color: #ff6b6b;
+      text-shadow: 1px 1px #fff5;
+      margin: 0;
+    }
+
+    .tagline {
+      font-size: 16px;
+      font-weight: 500;
+      color: #4a47a3;
+      background: rgba(255, 255, 255, 0.8);
+      border-radius: 14px;
+      padding: 6px 14px;
+      margin-top: 10px;
+      display: inline-block;
+    }
+
+    .scratch-area {
+      position: relative;
+      width: 100%;
+      flex-grow: 1;
+      aspect-ratio: 3 / 4;
+      margin-top: 15px;
+      border-radius: 18px;
+      overflow: hidden;
+      background: #fff;
+      box-shadow: inset 0 0 15px rgba(0, 0, 0, 0.1);
+    }
+
+    img {
+      width: 100%;
+      height: 100%;
+      border-radius: 15px;
+      object-fit: cover;
+      display: block;
+    }
+
+    canvas {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      cursor: pointer;
+      border-radius: 15px;
+    }
+
+    /* BACK SIDE */
+    .card-back {
+      background: linear-gradient(180deg, #b5e48c 0%, #99d98c 100%);
+      color: #5c4a3f;
+      font-size: 22px;
+      font-weight: 600;
+      transform: rotateY(180deg);
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      text-align: center;
+      flex-direction: column;
+    }
+
+    .card-back span {
+      display: block;
+      font-size: 28px;
+      color: #ff9f1c;
+      margin-top: 12px;
+    }
+
+    @media (max-width: 480px) {
+      h2 {
+        font-size: 24px;
+      }
+      .tagline {
+        font-size: 14px;
+      }
+    }
+
+  </style>
+</head>
+<body>
+  <div class="card-container" id="flipCard">
+    <div class="card-inner">
+      <!-- FRONT SIDE -->
+      <div class="scratch-card">
+        <h2>Scratch to Reveal! 🎉</h2>
+        <div class="tagline">A surprise for our little sunshine! ☀️</div>
+
+        <div class="scratch-area">
+          <img src="./u.png" alt="Birthday Invitation" id="hiddenImage" />
+          <canvas id="scratchCanvas"></canvas>
+        </div>
+      </div>
+
+      <!-- BACK SIDE -->
+      <div class="card-back">
+        ✨ Can’t wait to celebrate with you! ✨
+        <span>💛💙🧡💜💚</span>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const canvas = document.getElementById("scratchCanvas");
+    const ctx = canvas.getContext("2d");
+    const flipCard = document.getElementById("flipCard");
+
+    function resizeCanvas() {
+      canvas.width = canvas.clientWidth;
+      canvas.height = canvas.clientHeight;
+      const gradient = ctx.createLinearGradient(0, 0, canvas.width, canvas.height);
+      gradient.addColorStop(0, "#f0f0f0");
+      gradient.addColorStop(0.5, "#d9d9d9");
+      gradient.addColorStop(1, "#f7f7f7");
+      ctx.fillStyle = gradient;
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+    }
+
+    window.addEventListener("resize", resizeCanvas);
+    resizeCanvas();
+
+    let isDrawing = false;
+    let scratchedEnough = false;
+
+    function getMousePos(canvas, event) {
+      const rect = canvas.getBoundingClientRect();
+      return {
+        x: event.touches ? event.touches[0].clientX - rect.left : event.clientX - rect.left,
+        y: event.touches ? event.touches[0].clientY - rect.top : event.clientY - rect.top
+      };
+    }
+
+    function scratch(event) {
+      if (!isDrawing) return;
+      event.preventDefault();
+      const pos = getMousePos(canvas, event);
+      ctx.globalCompositeOperation = "destination-out";
+      ctx.beginPath();
+      ctx.arc(pos.x, pos.y, 25, 0, Math.PI * 2);
+      ctx.fill();
+      checkScratchProgress();
+    }
+
+    function checkScratchProgress() {
+      const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+      let clearedPixels = 0;
+      let totalPixels = imageData.data.length / 4;
+
+      for (let i = 0; i < imageData.data.length; i += 4) {
+        if (imageData.data[i + 3] === 0) clearedPixels++;
+      }
+
+      let scratchPercentage = (clearedPixels / totalPixels) * 100;
+      if (scratchPercentage > 70) scratchedEnough = true;
+    }
+
+    function startDrawing() { isDrawing = true; }
+    function stopDrawing() { isDrawing = false; }
+
+    canvas.addEventListener("mousedown", startDrawing);
+    canvas.addEventListener("mouseup", stopDrawing);
+    canvas.addEventListener("mousemove", scratch);
+    canvas.addEventListener("touchstart", startDrawing);
+    canvas.addEventListener("touchend", stopDrawing);
+    canvas.addEventListener("touchmove", scratch);
+
+    flipCard.addEventListener("dblclick", function () {
+      if (scratchedEnough) flipCard.classList.toggle("flipped");
+    });
+  </script>
+</body>
+</html>
